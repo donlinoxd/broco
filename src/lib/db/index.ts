@@ -1,21 +1,7 @@
-import { Database } from '@nozbe/watermelondb'
-import SQLiteAdapter from '@nozbe/watermelondb/adapters/sqlite'
-import { dbSchema } from './schema'
-import { MealEntry } from './models/MealEntry'
-import { WeightEntry } from './models/WeightEntry'
+import { openDatabaseSync } from 'expo-sqlite'
+import { drizzle } from 'drizzle-orm/expo-sqlite'
+import * as schema from './schema'
 
-const adapter = new SQLiteAdapter({
-  schema: dbSchema,
-  dbName: 'broco',
-  jsi: true,        // uses JSI for best performance on Android
-  onSetUpError: (error) => {
-    console.error('WatermelonDB setup error:', error)
-  },
-})
+const sqlite = openDatabaseSync('broco.db', { enableChangeListener: true })
 
-export const database = new Database({
-  adapter,
-  modelClasses: [MealEntry, WeightEntry],
-})
-
-export { MealEntry, WeightEntry }
+export const db = drizzle(sqlite, { schema })

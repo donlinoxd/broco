@@ -2,13 +2,15 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** Establish the complete project foundation — dev tooling, extended design tokens, TDEE calculator, MMKV + WatermelonDB data layer, 5-tab navigation shell, and shared UI components — so all feature plans (Onboarding, Food Logging, AI Coach, Insights) can build on top without re-doing any plumbing.
+**Goal:** Establish the complete project foundation — dev tooling, extended design tokens, TDEE calculator, MMKV + expo-sqlite/Drizzle data layer, 5-tab navigation shell, and shared UI components — so all feature plans (Onboarding, Food Logging, AI Coach, Insights) can build on top without re-doing any plumbing.
 
-**Architecture:** Expo Router file-based routing with `src/app/(tabs)/` for the 5-tab shell. WatermelonDB (SQLite) stores structured records (meals, weight entries). MMKV stores settings, user profile, and streaks. All business logic (TDEE, storage helpers) is unit-tested with Jest before the UI is built.
+**Architecture:** Expo Router file-based routing with `src/app/(tabs)/` for the 5-tab shell. expo-sqlite + Drizzle ORM stores structured records (meals, weight entries). MMKV stores settings, user profile, and streaks. All business logic (TDEE, storage helpers) is unit-tested with Jest before the UI is built.
 
-**Tech Stack:** Expo 56, expo-router, NativeWind v4, WatermelonDB, react-native-mmkv, expo-linear-gradient, Jest, jest-expo, @testing-library/react-native
+**Tech Stack:** Expo 56, expo-router, NativeWind v4, expo-sqlite, drizzle-orm, drizzle-kit, react-native-mmkv, expo-linear-gradient, Jest, jest-expo, @testing-library/react-native
 
-> ⚠️ **Development Build Required:** `react-native-mmkv` and `@nozbe/watermelondb` use JSI/native modules and do NOT work in Expo Go. After Task 1, run `npx expo run:android` to build a development client. All subsequent testing is done on the dev build or Android emulator.
+> ⚠️ **Development Build Required:** `react-native-mmkv` uses JSI/native modules and does NOT work in Expo Go. After Task 1, run `npx expo run:android` to build a development client. `expo-sqlite` works in both Expo Go and development builds.
+
+> ℹ️ **WatermelonDB → Drizzle:** WatermelonDB was replaced during implementation due to Babel/decorator compilation failures with Expo 56's ESNext target. Drizzle uses plain TypeScript schema objects — no decorators, no Babel plugins needed.
 
 ---
 
@@ -633,121 +635,91 @@ git commit -m "feat: MMKV storage layer with typed user profile + targets helper
 
 ---
 
-## Task 5: WatermelonDB Schema + Models
+## Task 5: expo-sqlite + Drizzle Schema *(replaces WatermelonDB)*
+
+> ℹ️ WatermelonDB was dropped due to Babel/decorator compilation failures with Expo 56. Drizzle uses plain TypeScript — no decorators, no Babel plugins.
 
 **Files:**
+- Create: `drizzle.config.ts`
 - Create: `src/lib/db/schema.ts`
-- Create: `src/lib/db/models/MealEntry.ts`
-- Create: `src/lib/db/models/WeightEntry.ts`
 - Create: `src/lib/db/index.ts`
+- Run: `npx drizzle-kit generate` → creates `src/lib/db/migrations/`
 
-- [ ] **Step 1: Create database schema**
+- [ ] **Step 1: Install packages**
+
+```bash
+npx expo install expo-sqlite
+npm install drizzle-orm
+npm install --save-dev drizzle-kit --legacy-peer-deps
+```
+
+- [ ] **Step 2: Create drizzle.config.ts**
+
+```ts
+import type { Config } from 'drizzle-kit'
+
+export default {
+    schema: './src/lib/db/schema.ts',
+    out: './src/lib/db/migrations',
+    dialect: 'sqlite',
+    driver: 'expo',
+} satisfies Config
+```
+
+- [ ] **Step 3: Create schema**
 
 ```ts
 // src/lib/db/schema.ts
-import { appSchema, tableSchema } from '@nozbe/watermelondb'
-
-export const dbSchema = appSchema({
-  version: 1,
-  tables: [
-    tableSchema({
-      name: 'meal_entries',
-      columns: [
-        { name: 'logged_date', type: 'string' },   // 'YYYY-MM-DD'
-        { name: 'meal_type', type: 'string' },     // 'breakfast'|'lunch'|'dinner'|'snack'
-        { name: 'food_name', type: 'string' },
-        { name: 'calories', type: 'number' },
-        { name: 'protein_g', type: 'number' },
-        { name: 'carbs_g', type: 'number' },
-        { name: 'fat_g', type: 'number' },
-        { name: 'portion_grams', type: 'number' },
-        { name: 'created_at', type: 'number' },    // epoch ms
-      ],
-    }),
-    tableSchema({
-      name: 'weight_entries',
-      columns: [
-        { name: 'logged_date', type: 'string' },   // 'YYYY-MM-DD'
-        { name: 'weight_kg', type: 'number' },
-        { name: 'created_at', type: 'number' },    // epoch ms
-      ],
-    }),
-  ],
-})
-```
-
-- [ ] **Step 2: Create MealEntry model**
-
-```ts
-// src/lib/db/models/MealEntry.ts
-import { Model } from '@nozbe/watermelondb'
-import { field, readonly, date } from '@nozbe/watermelondb/decorators'
+import { integer, real, sqliteTable, text } from 'drizzle-orm/sqlite-core'
 
 export type MealType = 'breakfast' | 'lunch' | 'dinner' | 'snack'
 
-export class MealEntry extends Model {
-  static table = 'meal_entries'
+export const mealEntries = sqliteTable('meal_entries', {
+    id:           integer('id').primaryKey({ autoIncrement: true }),
+    loggedDate:   text('logged_date').notNull(),
+    mealType:     text('meal_type').notNull(),
+    foodName:     text('food_name').notNull(),
+    calories:     real('calories').notNull(),
+    proteinG:     real('protein_g').notNull(),
+    carbsG:       real('carbs_g').notNull(),
+    fatG:         real('fat_g').notNull(),
+    portionGrams: real('portion_grams').notNull(),
+    createdAt:    integer('created_at').notNull(),
+})
 
-  @field('logged_date') loggedDate!: string
-  @field('meal_type') mealType!: MealType
-  @field('food_name') foodName!: string
-  @field('calories') calories!: number
-  @field('protein_g') proteinG!: number
-  @field('carbs_g') carbsG!: number
-  @field('fat_g') fatG!: number
-  @field('portion_grams') portionGrams!: number
-  @readonly @date('created_at') createdAt!: Date
-}
+export const weightEntries = sqliteTable('weight_entries', {
+    id:         integer('id').primaryKey({ autoIncrement: true }),
+    loggedDate: text('logged_date').notNull(),
+    weightKg:   real('weight_kg').notNull(),
+    createdAt:  integer('created_at').notNull(),
+})
 ```
 
-- [ ] **Step 3: Create WeightEntry model**
+- [ ] **Step 4: Generate migration**
 
-```ts
-// src/lib/db/models/WeightEntry.ts
-import { Model } from '@nozbe/watermelondb'
-import { field, readonly, date } from '@nozbe/watermelondb/decorators'
-
-export class WeightEntry extends Model {
-  static table = 'weight_entries'
-
-  @field('logged_date') loggedDate!: string
-  @field('weight_kg') weightKg!: number
-  @readonly @date('created_at') createdAt!: Date
-}
+```bash
+npx drizzle-kit generate
 ```
 
-- [ ] **Step 4: Create DB singleton**
+Expected: creates `src/lib/db/migrations/0000_*.sql` and `migrations.js`
+
+- [ ] **Step 5: Create DB client**
 
 ```ts
 // src/lib/db/index.ts
-import { Database } from '@nozbe/watermelondb'
-import SQLiteAdapter from '@nozbe/watermelondb/adapters/sqlite'
-import { dbSchema } from './schema'
-import { MealEntry } from './models/MealEntry'
-import { WeightEntry } from './models/WeightEntry'
+import { openDatabaseSync } from 'expo-sqlite'
+import { drizzle } from 'drizzle-orm/expo-sqlite'
+import * as schema from './schema'
 
-const adapter = new SQLiteAdapter({
-  schema: dbSchema,
-  dbName: 'broco',
-  jsi: true,        // uses JSI for best performance on Android
-  onSetUpError: (error) => {
-    console.error('WatermelonDB setup error:', error)
-  },
-})
-
-export const database = new Database({
-  adapter,
-  modelClasses: [MealEntry, WeightEntry],
-})
-
-export { MealEntry, WeightEntry }
+const sqlite = openDatabaseSync('broco.db', { enableChangeListener: true })
+export const db = drizzle(sqlite, { schema })
 ```
 
-- [ ] **Step 5: Commit**
+- [ ] **Step 6: Commit**
 
 ```bash
-git add src/lib/db/
-git commit -m "feat: WatermelonDB schema and models (MealEntry, WeightEntry)"
+git add drizzle.config.ts src/lib/db/
+git commit -m "feat: expo-sqlite + Drizzle schema and migration (replaces WatermelonDB)"
 ```
 
 ---

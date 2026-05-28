@@ -1,29 +1,23 @@
-import { appSchema, tableSchema } from '@nozbe/watermelondb'
+import { integer, real, sqliteTable, text } from 'drizzle-orm/sqlite-core'
 
-export const dbSchema = appSchema({
-  version: 1,
-  tables: [
-    tableSchema({
-      name: 'meal_entries',
-      columns: [
-        { name: 'logged_date', type: 'string' },   // 'YYYY-MM-DD'
-        { name: 'meal_type', type: 'string' },     // 'breakfast'|'lunch'|'dinner'|'snack'
-        { name: 'food_name', type: 'string' },
-        { name: 'calories', type: 'number' },
-        { name: 'protein_g', type: 'number' },
-        { name: 'carbs_g', type: 'number' },
-        { name: 'fat_g', type: 'number' },
-        { name: 'portion_grams', type: 'number' },
-        { name: 'created_at', type: 'number' },    // epoch ms
-      ],
-    }),
-    tableSchema({
-      name: 'weight_entries',
-      columns: [
-        { name: 'logged_date', type: 'string' },   // 'YYYY-MM-DD'
-        { name: 'weight_kg', type: 'number' },
-        { name: 'created_at', type: 'number' },    // epoch ms
-      ],
-    }),
-  ],
+export type MealType = 'breakfast' | 'lunch' | 'dinner' | 'snack'
+
+export const mealEntries = sqliteTable('meal_entries', {
+    id:           integer('id').primaryKey({ autoIncrement: true }),
+    loggedDate:   text('logged_date').notNull(),   // 'YYYY-MM-DD'
+    mealType:     text('meal_type').notNull(),      // MealType union
+    foodName:     text('food_name').notNull(),
+    calories:     real('calories').notNull(),
+    proteinG:     real('protein_g').notNull(),
+    carbsG:       real('carbs_g').notNull(),
+    fatG:         real('fat_g').notNull(),
+    portionGrams: real('portion_grams').notNull(),
+    createdAt:    integer('created_at').notNull(),  // epoch ms
+})
+
+export const weightEntries = sqliteTable('weight_entries', {
+    id:         integer('id').primaryKey({ autoIncrement: true }),
+    loggedDate: text('logged_date').notNull(),      // 'YYYY-MM-DD'
+    weightKg:   real('weight_kg').notNull(),
+    createdAt:  integer('created_at').notNull(),    // epoch ms
 })

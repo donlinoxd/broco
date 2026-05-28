@@ -1,36 +1,43 @@
 import {
-  Roboto_400Regular,
-  Roboto_500Medium,
-  Roboto_700Bold,
-  Roboto_800ExtraBold,
-  useFonts,
+    Roboto_400Regular,
+    Roboto_500Medium,
+    Roboto_700Bold,
+    Roboto_800ExtraBold,
+    useFonts,
 } from '@expo-google-fonts/roboto'
-import { DatabaseProvider } from '@nozbe/watermelondb/DatabaseProvider'
+import { useMigrations } from 'drizzle-orm/expo-sqlite/migrator'
 import { Stack } from 'expo-router'
 import * as SplashScreen from 'expo-splash-screen'
 import { useEffect } from 'react'
-import { database } from '@/lib/db'
+import { Text, View } from 'react-native'
+import { db } from '@/lib/db'
+import migrations from '@/lib/db/migrations/migrations'
 import '@/global.css'
 
 SplashScreen.preventAutoHideAsync()
 
 export default function RootLayout() {
-  const [loaded] = useFonts({
-    Roboto_400Regular,
-    Roboto_500Medium,
-    Roboto_700Bold,
-    Roboto_800ExtraBold,
-  })
+    const [fontsLoaded] = useFonts({
+        Roboto_400Regular,
+        Roboto_500Medium,
+        Roboto_700Bold,
+        Roboto_800ExtraBold,
+    })
+    const { success: dbReady, error: dbError } = useMigrations(db, migrations)
 
-  useEffect(() => {
-    if (loaded) SplashScreen.hideAsync()
-  }, [loaded])
+    useEffect(() => {
+        if (fontsLoaded && dbReady) SplashScreen.hideAsync()
+    }, [fontsLoaded, dbReady])
 
-  if (!loaded) return null
+    if (dbError) {
+        return (
+            <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
+                <Text>DB migration failed: {dbError.message}</Text>
+            </View>
+        )
+    }
 
-  return (
-    <DatabaseProvider database={database}>
-      <Stack screenOptions={{ headerShown: false }} />
-    </DatabaseProvider>
-  )
+    if (!fontsLoaded || !dbReady) return null
+
+    return <Stack screenOptions={{ headerShown: false }} />
 }
