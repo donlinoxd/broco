@@ -3,7 +3,7 @@ import { STORAGE_KEYS } from './keys'
 import type { Gender, GoalType } from '@/lib/utils/tdee'
 
 export type UserProfile = {
-  name: string
+  name?: string
   ageYears: number
   gender: Gender
   heightCm: number
