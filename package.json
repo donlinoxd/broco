@@ -5,6 +5,7 @@
   "dependencies": {
     "@expo-google-fonts/roboto": "^0.4.3",
     "@expo/ui": "~56.0.14",
+    "@nozbe/watermelondb": "^0.28.0",
     "babel-preset-expo": "^56.0.13",
     "expo": "~56.0.6",
     "expo-constants": "~56.0.16",
@@ -12,6 +13,7 @@
     "expo-font": "~56.0.5",
     "expo-glass-effect": "~56.0.4",
     "expo-image": "~56.0.9",
+    "expo-linear-gradient": "~56.0.4",
     "expo-linking": "~56.0.12",
     "expo-router": "~56.2.7",
     "expo-splash-screen": "~56.0.10",
@@ -19,12 +21,14 @@
     "expo-symbols": "~56.0.5",
     "expo-system-ui": "~56.0.5",
     "expo-web-browser": "~56.0.5",
+    "jest-expo": "~56.0.4",
     "nativewind": "^4.2.4",
     "prettier-plugin-tailwindcss": "^0.5.14",
     "react": "19.2.3",
     "react-dom": "19.2.3",
     "react-native": "0.85.3",
     "react-native-gesture-handler": "~2.31.1",
+    "react-native-mmkv": "^4.3.1",
     "react-native-reanimated": "^4.3.1",
     "react-native-safe-area-context": "~5.7.0",
     "react-native-screens": "4.25.2",
@@ -33,6 +37,9 @@
     "tailwindcss": "^3.4.19"
   },
   "devDependencies": {
+    "@testing-library/jest-native": "^5.4.3",
+    "@testing-library/react-native": "^13.3.3",
+    "@types/jest": "^30.0.0",
     "@types/react": "~19.2.2",
     "typescript": "~6.0.3"
   },
