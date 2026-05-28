@@ -26,5 +26,5 @@ export function getOnboardingDraft(): OnboardingDraft {
 }
 
 export function clearOnboardingDraft(): void {
-  storage.delete(STORAGE_KEYS.ONBOARDING_DRAFT)
+  storage.remove(STORAGE_KEYS.ONBOARDING_DRAFT)
 }

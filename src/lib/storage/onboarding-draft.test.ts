@@ -6,7 +6,7 @@ jest.mock('react-native-mmkv', () => ({
   createMMKV: jest.fn().mockImplementation(() => ({
     set: (k: string, v: string) => mockStore.set(k, v),
     getString: (k: string) => mockStore.get(k),
-    delete: (k: string) => mockStore.delete(k),
+    remove: (k: string) => mockStore.delete(k),
   })),
 }))
 
