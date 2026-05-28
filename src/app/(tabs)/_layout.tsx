@@ -31,7 +31,7 @@ export default function TabLayout() {
         name="log"
         options={{
           title: '',
-          tabBarButton: (props) => <FABTabButton onPress={props.onPress ? () => props.onPress?.({} as any) : undefined} />,
+          tabBarButton: (props) => <FABTabButton onPress={props.onPress} />,
         }}
       />
       <Tabs.Screen

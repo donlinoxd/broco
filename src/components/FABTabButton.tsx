@@ -2,14 +2,14 @@ import { TouchableOpacity, View, StyleSheet } from 'react-native'
 import { Colors } from '@/constants/theme'
 
 type Props = {
-  onPress?: () => void
+  onPress?: ((...args: any[]) => void) | null
   onLongPress?: () => void
 }
 
 export function FABTabButton({ onPress }: Props) {
   return (
     <View style={styles.container}>
-      <TouchableOpacity style={styles.fab} onPress={onPress} activeOpacity={0.85}>
+      <TouchableOpacity style={styles.fab} onPress={onPress ?? undefined} activeOpacity={0.85}>
         <View style={styles.plus}>
           {/* Horizontal bar */}
           <View style={[styles.bar, styles.horizontal]} />
