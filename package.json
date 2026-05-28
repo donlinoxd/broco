@@ -3,6 +3,7 @@
   "main": "expo-router/entry",
   "version": "1.0.0",
   "dependencies": {
+    "@expo-google-fonts/roboto": "^0.4.3",
     "@expo/ui": "~56.0.14",
     "babel-preset-expo": "^56.0.13",
     "expo": "~56.0.6",
