@@ -173,11 +173,10 @@ No fitness-specific fine-tuned GGUF model of sufficient quality exists (as of Ma
 
 | Item | Detail |
 |---|---|
-| Model (default) | Qwen2.5-3B-Instruct Q4_K_M — official GGUF from Qwen team |
-| Model (HD, optional) | Gemma-3-4B-IT Q4_K_M — for 8 GB+ devices, better quality |
-| Sizes | ~2.0 GB (3B default) / ~2.9 GB (4B HD) |
+| Model | Qwen2.5-3B-Instruct Q4_K_M — official GGUF from Qwen team |
+| Size | ~2.0 GB (Q4_K_M quantized from ~6 GB float16 original) |
 | Runtime | `llama.rn` (llama.cpp React Native bindings) |
-| Download | On-demand — prompted on first Coach tab visit. User chooses Standard (3B) or HD (4B). |
+| Download | On-demand — prompted on first Coach tab visit. One model, no choice presented to user. |
 | Download UX | Background download, resumable, progress shown in Profile |
 | Privacy | Inference fully on-device, tokens never leave the phone |
 | Context window | 128K tokens (Qwen2.5) — ample for full conversation + user log history |
@@ -204,7 +203,7 @@ No user account. No remote sync. No analytics SDK. All data on-device.
 2. **Your Goal** — Choose: Lose weight / Maintain / Gain muscle. Enter current weight + target weight.
 3. **Lifestyle** — Activity level (sedentary / light / moderate / very active), sleep hours, optional IF window
 4. **Your Targets** — TDEE + macro targets auto-calculated from inputs. Broco explains each number. User can adjust. Displayed as the calorie goal and macro split they'll see daily.
-5. **AI Coach Download** *(optional)* — Explains what Gemma is, storage size (~1.5GB), option to download now or skip. Skipping goes straight to the home screen. Download available anytime from Profile.
+5. **AI Coach Download** *(optional)* — Explains what Broco Coach is (Qwen2.5-3B, ~2.0 GB, fully offline). Single download button or skip. Skipping goes straight to the home screen. Download available anytime from Profile.
 
 **Principles:**
 - No account creation at any point
