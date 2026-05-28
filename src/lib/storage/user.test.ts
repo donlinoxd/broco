@@ -1,9 +1,11 @@
+import { jest, describe, it, expect, beforeEach } from '@jest/globals'
+
 // Mock MMKV before any imports that use it.
 // Expose clearAll so beforeEach can reset state between tests.
 let mockStore = new Map<string, string>()
 
 jest.mock('react-native-mmkv', () => ({
-  MMKV: jest.fn().mockImplementation(() => ({
+  createMMKV: jest.fn().mockImplementation(() => ({
     set: (key: string, value: string) => mockStore.set(key, value),
     getString: (key: string) => mockStore.get(key),
     delete: (key: string) => mockStore.delete(key),
