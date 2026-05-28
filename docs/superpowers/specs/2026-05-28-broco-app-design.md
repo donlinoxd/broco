@@ -167,17 +167,21 @@ Three tabs in the header: **Camera** (default) | **Search** | **Barcode**
 | Delivery | Bundled in APK — zero download required |
 | Fallback | If top confidence < 50% → open Search with pre-filled query |
 
-### 6.2 AI Coach — Gemma 2B
+### 6.2 AI Coach — Qwen2.5-3B-Instruct
+
+No fitness-specific fine-tuned GGUF model of sufficient quality exists (as of May 2026). The correct approach is a strong general instruction model with a detailed system prompt that injects the user's full nutrition context. This is more reliable than poor-quality domain fine-tunes.
 
 | Item | Detail |
 |---|---|
-| Model | Gemma 2B-it (instruction-tuned) |
-| Format | GGUF q4_K_M quantization (~1.5GB) |
+| Model (default) | Qwen2.5-3B-Instruct Q4_K_M — official GGUF from Qwen team |
+| Model (HD, optional) | Gemma-3-4B-IT Q4_K_M — for 8 GB+ devices, better quality |
+| Sizes | ~2.0 GB (3B default) / ~2.9 GB (4B HD) |
 | Runtime | `llama.rn` (llama.cpp React Native bindings) |
-| Download | On-demand — prompted on first Coach tab visit |
+| Download | On-demand — prompted on first Coach tab visit. User chooses Standard (3B) or HD (4B). |
 | Download UX | Background download, resumable, progress shown in Profile |
 | Privacy | Inference fully on-device, tokens never leave the phone |
-| System prompt | Injected with user context on every conversation turn |
+| Context window | 128K tokens (Qwen2.5) — ample for full conversation + user log history |
+| System prompt | Injected with user context on every conversation turn (see §5.3) |
 
 ### 6.3 Data Layer
 
@@ -239,7 +243,7 @@ No user account. No remote sync. No analytics SDK. All data on-device.
 | State | Zustand (global), React Query (async data) |
 | DB | WatermelonDB + MMKV |
 | Food AI | react-native-fast-tflite (Food101 TFLite) |
-| LLM | llama.rn (Gemma 2B GGUF) |
+| LLM | llama.rn (Qwen2.5-3B-Instruct GGUF, default) |
 | Camera | expo-camera (photo + barcode scanning) |
 | Charts | react-native-gifted-charts or Victory Native |
 | Fonts | Roboto (already installed via @expo-google-fonts/roboto) |
