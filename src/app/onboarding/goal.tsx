@@ -73,7 +73,7 @@ export default function GoalScreen() {
         keyboardShouldPersistTaps="handled"
       >
         {/* Goal type selector */}
-        <Text style={styles.sectionLabel}>What's your goal?</Text>
+        <Text style={styles.sectionLabel}>{"What's your goal?"}</Text>
         {GOAL_OPTIONS.map((opt) => (
           <TouchableOpacity
             key={opt.key}

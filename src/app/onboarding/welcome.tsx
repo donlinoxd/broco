@@ -57,7 +57,7 @@ export default function WelcomeScreen() {
 
         {/* CTA */}
         <TouchableOpacity style={styles.button} onPress={handleContinue} activeOpacity={0.85}>
-          <Text style={styles.buttonText}>Let's go →</Text>
+          <Text style={styles.buttonText}>{"Let's go →"}</Text>
         </TouchableOpacity>
       </ScrollView>
     </KeyboardAvoidingView>
