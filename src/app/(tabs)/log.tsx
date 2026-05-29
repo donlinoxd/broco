@@ -1,7 +1,7 @@
 // src/app/(tabs)/log.tsx
 import { CameraView, useCameraPermissions } from 'expo-camera'
 import { router } from 'expo-router'
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import {
   ActivityIndicator,
   Alert,
@@ -23,6 +23,14 @@ import { logMeal } from '@/lib/db/meal-queries'
 import { storage } from '@/lib/storage/index'
 import { Colors } from '@/constants/theme'
 import type { MealType } from '@/lib/db/schema'
+import {
+  isModelDownloaded,
+  downloadModel,
+  loadModel,
+  classifyImage,
+} from '@/lib/ai/food-model-manager'
+import type { Prediction } from '@/lib/ai/food-model-manager'
+import type { TensorflowModel } from 'react-native-fast-tflite'
 
 type Tab = 'camera' | 'search' | 'barcode'
 
@@ -169,8 +177,34 @@ const cStyles = StyleSheet.create({
 
 // ─── Camera Tab ────────────────────────────────────────────────────────────────
 
-function CameraTab({ onFoodSelected: _onFoodSelected }: { onFoodSelected: (food: FoodItem) => void }) {
+function CameraTab({ onFoodSelected }: { onFoodSelected: (food: FoodItem) => void }) {
   const [permission, requestPermission] = useCameraPermissions()
+  const [modelState, setModelState] = useState<'idle' | 'downloading' | 'loading' | 'ready' | 'error'>('idle')
+  const [downloadPct, setDownloadPct] = useState(0)
+  const [model, setModel] = useState<TensorflowModel | null>(null)
+  const [predictions, setPredictions] = useState<Prediction[] | null>(null)
+  const [processing, setProcessing] = useState(false)
+  const cameraRef = useRef<import('expo-camera').CameraView>(null)
+
+  useEffect(() => {
+    async function initModel() {
+      try {
+        setModelState('loading')
+        const downloaded = await isModelDownloaded()
+        if (!downloaded) {
+          setModelState('downloading')
+          await downloadModel(setDownloadPct)
+        }
+        setModelState('loading')
+        const m = await loadModel()
+        setModel(m)
+        setModelState('ready')
+      } catch {
+        setModelState('error')
+      }
+    }
+    void initModel()
+  }, [])
 
   if (!permission) return <View style={styles.tabContent} />
 
@@ -185,15 +219,84 @@ function CameraTab({ onFoodSelected: _onFoodSelected }: { onFoodSelected: (food:
     )
   }
 
+  if (modelState !== 'ready') {
+    return (
+      <View style={[styles.tabContent, styles.centered]}>
+        <Text style={styles.brocoEmoji2}>🥦</Text>
+        {modelState === 'downloading' && (
+          <>
+            <Text style={styles.modelStatusText}>Downloading Food AI...</Text>
+            <View style={styles.dlBarTrack}>
+              <View style={[styles.dlBarFill, { width: `${Math.round(downloadPct * 100)}%` as any }]} />
+            </View>
+            <Text style={styles.modelStatusSub}>{Math.round(downloadPct * 100)}% · ~3.5 MB · one-time download</Text>
+          </>
+        )}
+        {modelState === 'loading' && (
+          <>
+            <ActivityIndicator size="large" color={Colors.brandLight} style={{ marginBottom: 12 }} />
+            <Text style={styles.modelStatusText}>Loading Food AI...</Text>
+          </>
+        )}
+        {modelState === 'error' && (
+          <Text style={styles.modelStatusText}>Failed to load model. Check your internet connection.</Text>
+        )}
+      </View>
+    )
+  }
+
+  async function handleSnap() {
+    if (!cameraRef.current || processing || !model) return
+    setProcessing(true)
+    setPredictions(null)
+    try {
+      const photo = await cameraRef.current.takePictureAsync({ base64: false, quality: 0.8 })
+      if (!photo) return
+      const preds = await classifyImage(model, photo.uri)
+      setPredictions(preds)
+      const top = preds[0]
+      if (top?.food) {
+        onFoodSelected(top.food)
+      }
+    } catch {
+      Alert.alert('Error', 'Could not identify food. Try again or use Search.')
+    } finally {
+      setProcessing(false)
+    }
+  }
+
   return (
     <View style={styles.tabContent}>
-      <CameraView style={styles.camera} facing="back">
+      <CameraView ref={cameraRef} style={styles.camera} facing="back">
         <View style={styles.bracketTL} /><View style={styles.bracketTR} />
         <View style={styles.bracketBL} /><View style={styles.bracketBR} />
       </CameraView>
-      <View style={styles.aiHint}>
-        <Text style={styles.aiHintText}>🥦 Food AI coming soon</Text>
-        <Text style={styles.aiHintSub}>Use Search or Barcode to log food now</Text>
+      <View style={styles.camControls}>
+        {predictions && (
+          <View style={styles.predRow}>
+            {predictions.slice(0, 3).map((p, i) => (
+              <TouchableOpacity
+                key={p.label}
+                style={[styles.predChip, i === 0 && styles.predChipTop]}
+                onPress={() => p.food && onFoodSelected(p.food)}
+              >
+                <Text style={styles.predLabel}>{p.label.replace(/_/g, ' ')}</Text>
+                <Text style={styles.predPct}>{p.confidence}%</Text>
+              </TouchableOpacity>
+            ))}
+          </View>
+        )}
+        <TouchableOpacity
+          style={[styles.snapBtn, processing && styles.snapBtnDisabled]}
+          onPress={handleSnap}
+          disabled={processing}
+          activeOpacity={0.85}
+        >
+          {processing
+            ? <ActivityIndicator color="#fff" />
+            : <Text style={styles.snapBtnText}>📷 Identify Food</Text>
+          }
+        </TouchableOpacity>
       </View>
     </View>
   )
@@ -418,4 +521,18 @@ const styles = StyleSheet.create({
   loadingText:       { fontSize: 14, fontFamily: 'Roboto_400Regular', color: Colors.textSecondary, marginTop: 12 },
   barcodeHint:       { position: 'absolute', bottom: 24, left: 0, right: 0, alignItems: 'center' },
   barcodeHintText:   { fontSize: 14, fontFamily: 'Roboto_500Medium', color: 'rgba(255,255,255,0.85)', backgroundColor: 'rgba(0,0,0,0.4)', paddingVertical: 6, paddingHorizontal: 14, borderRadius: 20 },
+  brocoEmoji2:       { fontSize: 60, marginBottom: 20 },
+  modelStatusText:   { fontSize: 15, fontFamily: 'Roboto_500Medium', color: Colors.textSecondary, textAlign: 'center', marginTop: 8 },
+  modelStatusSub:    { fontSize: 12, fontFamily: 'Roboto_400Regular', color: Colors.textMuted, marginTop: 6 },
+  dlBarTrack:        { width: 200, height: 6, backgroundColor: '#f0f0f0', borderRadius: 3, overflow: 'hidden', marginTop: 12 },
+  dlBarFill:         { height: '100%', backgroundColor: Colors.brandLight, borderRadius: 3 },
+  camControls:       { position: 'absolute', bottom: 0, left: 0, right: 0, padding: 16, alignItems: 'center', backgroundColor: 'rgba(0,0,0,0.5)' },
+  predRow:           { flexDirection: 'row', gap: 6, marginBottom: 12, flexWrap: 'wrap', justifyContent: 'center' },
+  predChip:          { backgroundColor: 'rgba(255,255,255,0.15)', borderRadius: 20, paddingVertical: 5, paddingHorizontal: 12, flexDirection: 'row', alignItems: 'center', gap: 6 },
+  predChipTop:       { backgroundColor: 'rgba(76,175,80,0.3)', borderWidth: 1, borderColor: Colors.brandLight },
+  predLabel:         { fontSize: 12, fontFamily: 'Roboto_500Medium', color: '#fff' },
+  predPct:           { fontSize: 11, fontFamily: 'Roboto_700Bold', color: 'rgba(255,255,255,0.8)' },
+  snapBtn:           { backgroundColor: Colors.brandLight, borderRadius: 30, paddingVertical: 14, paddingHorizontal: 32 },
+  snapBtnDisabled:   { opacity: 0.6 },
+  snapBtnText:       { fontSize: 16, fontFamily: 'Roboto_700Bold', color: '#fff' },
 })
