@@ -8,19 +8,38 @@ import type { FoodItem } from '@/lib/foods/common-foods'
 const MODEL_URL = 'https://storage.googleapis.com/tfhub-lite-models/google/lite-model/aiy/vision/classifier/food_V1/1.tflite'
 const MODEL_FILENAME = 'food_model_v1.tflite'
 const INPUT_SIZE = 224
+const MIN_MODEL_SIZE_BYTES = 100_000  // valid .tflite is at least 100KB
 
 function modelPath(): string {
-  return FileSystem.documentDirectory + MODEL_FILENAME
+  const base = FileSystem.documentDirectory
+  if (!base) throw new Error('FileSystem.documentDirectory is null')
+  return base + MODEL_FILENAME
 }
 
 export async function isModelDownloaded(): Promise<boolean> {
-  const info = await FileSystem.getInfoAsync(modelPath())
-  return info.exists
+  try {
+    const info = await FileSystem.getInfoAsync(modelPath())
+    if (!info.exists) return false
+    // Also verify it's not a partial/empty download
+    const size = (info as any).size as number | undefined
+    return size !== undefined ? size > MIN_MODEL_SIZE_BYTES : true
+  } catch {
+    return false
+  }
 }
 
 export async function downloadModel(
   onProgress?: (pct: number) => void,
 ): Promise<void> {
+  const path = modelPath()
+  console.log('[FoodAI] Downloading model to:', path)
+
+  // Delete any partial previous download
+  const info = await FileSystem.getInfoAsync(path)
+  if (info.exists) {
+    await FileSystem.deleteAsync(path, { idempotent: true })
+  }
+
   const callback = onProgress
     ? ({ totalBytesWritten, totalBytesExpectedToWrite }: FileSystem.DownloadProgressData) => {
         if (totalBytesExpectedToWrite > 0) {
@@ -31,17 +50,27 @@ export async function downloadModel(
 
   const downloadResumable = FileSystem.createDownloadResumable(
     MODEL_URL,
-    modelPath(),
+    path,
     {},
     callback,
   )
-  await downloadResumable.downloadAsync()
+  const result = await downloadResumable.downloadAsync()
+  console.log('[FoodAI] Download result:', result?.status, result?.uri)
+
+  if (!result || result.status !== 200) {
+    // Clean up failed download
+    await FileSystem.deleteAsync(path, { idempotent: true })
+    throw new Error(`Download failed with status ${result?.status ?? 'unknown'}`)
+  }
 }
 
 export async function loadModel(): Promise<TensorflowModel> {
-  // documentDirectory already includes 'file://' — pass it directly
-  // Second arg is delegates array — empty means use default CPU delegate
-  return loadTensorflowModel({ url: modelPath() }, [])
+  const url = modelPath()
+  console.log('[FoodAI] Loading model from:', url)
+  // documentDirectory already includes 'file://' prefix
+  const model = await loadTensorflowModel({ url }, [])
+  console.log('[FoodAI] Model loaded. Inputs:', model.inputs, 'Outputs:', model.outputs)
+  return model
 }
 
 export type Prediction = {

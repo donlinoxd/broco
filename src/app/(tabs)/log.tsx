@@ -180,16 +180,18 @@ const cStyles = StyleSheet.create({
 function CameraTab({ onFoodSelected }: { onFoodSelected: (food: FoodItem) => void }) {
   const [permission, requestPermission] = useCameraPermissions()
   const [modelState, setModelState] = useState<'idle' | 'downloading' | 'loading' | 'ready' | 'error'>('idle')
+  const [modelError, setModelError] = useState<string>('')
   const [downloadPct, setDownloadPct] = useState(0)
   const [model, setModel] = useState<TensorflowModel | null>(null)
   const [predictions, setPredictions] = useState<Prediction[] | null>(null)
   const [processing, setProcessing] = useState(false)
   const cameraRef = useRef<import('expo-camera').CameraView>(null)
 
-  useEffect(() => {
+  function runInitModel() {
+    setModelState('loading')
+    setModelError('')
     async function initModel() {
       try {
-        setModelState('loading')
         const downloaded = await isModelDownloaded()
         if (!downloaded) {
           setModelState('downloading')
@@ -199,12 +201,17 @@ function CameraTab({ onFoodSelected }: { onFoodSelected: (food: FoodItem) => voi
         const m = await loadModel()
         setModel(m)
         setModelState('ready')
-      } catch {
+      } catch (e: unknown) {
+        const msg = e instanceof Error ? e.message : String(e)
+        console.error('[FoodAI] init failed:', msg)
+        setModelError(msg)
         setModelState('error')
       }
     }
     void initModel()
-  }, [])
+  }
+
+  useEffect(() => { runInitModel() }, [])
 
   if (!permission) return <View style={styles.tabContent} />
 
@@ -239,7 +246,13 @@ function CameraTab({ onFoodSelected }: { onFoodSelected: (food: FoodItem) => voi
           </>
         )}
         {modelState === 'error' && (
-          <Text style={styles.modelStatusText}>Failed to load model. Check your internet connection.</Text>
+          <>
+            <Text style={styles.modelStatusText}>Failed to load model</Text>
+            <Text style={styles.modelStatusSub}>{modelError}</Text>
+            <TouchableOpacity style={styles.permissionBtn} onPress={runInitModel}>
+              <Text style={styles.permissionBtnText}>Retry</Text>
+            </TouchableOpacity>
+          </>
         )}
       </View>
     )
