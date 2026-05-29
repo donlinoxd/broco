@@ -1,16 +1,17 @@
 import * as FileSystem from 'expo-file-system/legacy'
-import * as ImageManipulator from 'expo-image-manipulator'
+import { ImageManipulator, SaveFormat } from 'expo-image-manipulator'
 import { loadTensorflowModel } from 'react-native-fast-tflite'
 import type { TensorflowModel } from 'react-native-fast-tflite'
 import { FOOD101_LABELS, labelToFoodItem } from './food-labels'
 import type { FoodItem } from '@/lib/foods/common-foods'
 
 // TFHub food_V1 URL moved to Kaggle (auth-required) in 2024.
-// Using MediaPipe EfficientNet-Lite2 (ImageNet-1k, includes food classes) as fallback.
-// For the Food101-specific model, download from:
-// https://www.kaggle.com/models/google/aiy/tfLite/vision-classifier-food-v1/1
-// then: adb push model.tflite /data/user/0/com.anonymous.broco/files/food_model_v1.tflite
-const MODEL_URL = 'https://storage.googleapis.com/mediapipe-models/image_classifier/efficientnet_lite2/float32/latest/efficientnet_lite2.tflite'
+// For dev/testing, manually place the model using ADB:
+//   adb push model.tflite /data/local/tmp/food_model_v1.tflite
+//   adb shell chmod 644 /data/local/tmp/food_model_v1.tflite
+//   adb shell run-as com.anonymous.broco cp /data/local/tmp/food_model_v1.tflite /data/user/0/com.anonymous.broco/files/food_model_v1.tflite
+// Download from: https://www.kaggle.com/models/google/aiy/tfLite/vision-classifier-food-v1/1
+const MODEL_URL = 'https://storage.googleapis.com/tfhub-lite-models/google/lite-model/aiy/vision/classifier/food_V1/1.tflite'
 const MODEL_FILENAME = 'food_model_v1.tflite'
 const INPUT_SIZE = 224
 const MIN_MODEL_SIZE_BYTES = 100_000  // valid .tflite is at least 100KB
@@ -91,12 +92,12 @@ export async function classifyImage(
   model: TensorflowModel,
   imageUri: string,
 ): Promise<Prediction[]> {
-  // 1. Resize to 224×224 and get base64
-  const resized = await ImageManipulator.manipulateAsync(
-    imageUri,
-    [{ resize: { width: INPUT_SIZE, height: INPUT_SIZE } }],
-    { compress: 1, format: ImageManipulator.SaveFormat.JPEG, base64: true },
-  )
+  // 1. Resize to 224×224 and save as JPEG with base64
+  const imageRef = await ImageManipulator
+    .manipulate(imageUri)
+    .resize({ width: INPUT_SIZE, height: INPUT_SIZE })
+    .renderAsync()
+  const resized = await imageRef.saveAsync({ format: SaveFormat.JPEG, base64: true })
 
   if (!resized.base64) throw new Error('Failed to get base64 from image')
 
