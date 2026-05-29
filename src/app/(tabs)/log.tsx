@@ -267,10 +267,11 @@ function CameraTab({ onFoodSelected }: { onFoodSelected: (food: FoodItem) => voi
 
   return (
     <View style={styles.tabContent}>
-      <CameraView ref={cameraRef} style={styles.camera} facing="back">
+      <CameraView ref={cameraRef} style={styles.camera} facing="back" />
+      <View style={styles.cameraOverlay} pointerEvents="none">
         <View style={styles.bracketTL} /><View style={styles.bracketTR} />
         <View style={styles.bracketBL} /><View style={styles.bracketBR} />
-      </CameraView>
+      </View>
       <View style={styles.camControls}>
         {predictions && (
           <View style={styles.predRow}>
@@ -402,18 +403,21 @@ function BarcodeTab({ onFoodSelected }: { onFoodSelected: (food: FoodItem) => vo
           <Text style={styles.loadingText}>Looking up barcode...</Text>
         </View>
       ) : (
-        <CameraView
-          style={styles.camera}
-          facing="back"
-          onBarcodeScanned={scanning ? handleBarcode : undefined}
-          barcodeScannerSettings={{ barcodeTypes: ['ean13', 'ean8', 'upc_a', 'upc_e', 'qr'] }}
-        >
-          <View style={styles.bracketTL} /><View style={styles.bracketTR} />
-          <View style={styles.bracketBL} /><View style={styles.bracketBR} />
-          <View style={styles.barcodeHint}>
+        <>
+          <CameraView
+            style={styles.camera}
+            facing="back"
+            onBarcodeScanned={scanning ? handleBarcode : undefined}
+            barcodeScannerSettings={{ barcodeTypes: ['ean13', 'ean8', 'upc_a', 'upc_e', 'qr'] }}
+          />
+          <View style={styles.cameraOverlay} pointerEvents="none">
+            <View style={styles.bracketTL} /><View style={styles.bracketTR} />
+            <View style={styles.bracketBL} /><View style={styles.bracketBR} />
+          </View>
+          <View style={styles.barcodeHint} pointerEvents="none">
             <Text style={styles.barcodeHintText}>Point at a barcode</Text>
           </View>
-        </CameraView>
+        </>
       )}
     </View>
   )
@@ -497,6 +501,7 @@ const styles = StyleSheet.create({
   tabContent:        { flex: 1 },
   centered:          { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24 },
   camera:            { flex: 1 },
+  cameraOverlay:     { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 },
   bracketTL:         { position: 'absolute', top: 32, left: 32, width: 24, height: 24, borderTopWidth: 3, borderLeftWidth: 3, borderColor: Colors.brandLight, borderRadius: 2 },
   bracketTR:         { position: 'absolute', top: 32, right: 32, width: 24, height: 24, borderTopWidth: 3, borderRightWidth: 3, borderColor: Colors.brandLight, borderRadius: 2 },
   bracketBL:         { position: 'absolute', bottom: 80, left: 32, width: 24, height: 24, borderBottomWidth: 3, borderLeftWidth: 3, borderColor: Colors.brandLight, borderRadius: 2 },

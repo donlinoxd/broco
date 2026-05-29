@@ -1,4 +1,4 @@
-import * as FileSystem from 'expo-file-system'
+import * as FileSystem from 'expo-file-system/legacy'
 import * as ImageManipulator from 'expo-image-manipulator'
 import { loadTensorflowModel } from 'react-native-fast-tflite'
 import type { TensorflowModel } from 'react-native-fast-tflite'
@@ -39,7 +39,9 @@ export async function downloadModel(
 }
 
 export async function loadModel(): Promise<TensorflowModel> {
-  return loadTensorflowModel({ url: `file://${modelPath()}` })
+  // documentDirectory already includes 'file://' — pass it directly
+  // Second arg is delegates array — empty means use default CPU delegate
+  return loadTensorflowModel({ url: modelPath() }, [])
 }
 
 export type Prediction = {
