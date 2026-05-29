@@ -28,6 +28,9 @@ import {
   downloadModel,
   loadModel,
   classifyImage,
+  areLabelsDownloaded,
+  downloadLabels,
+  loadLabels,
 } from '@/lib/ai/food-model-manager'
 import type { Prediction } from '@/lib/ai/food-model-manager'
 import type { TensorflowModel } from 'react-native-fast-tflite'
@@ -183,6 +186,7 @@ function CameraTab({ onFoodSelected }: { onFoodSelected: (food: FoodItem) => voi
   const [modelError, setModelError] = useState<string>('')
   const [downloadPct, setDownloadPct] = useState(0)
   const [model, setModel] = useState<TensorflowModel | null>(null)
+  const [labels, setLabels] = useState<string[]>([])
   const [predictions, setPredictions] = useState<Prediction[] | null>(null)
   const [processing, setProcessing] = useState(false)
   const cameraRef = useRef<import('expo-camera').CameraView>(null)
@@ -192,14 +196,21 @@ function CameraTab({ onFoodSelected }: { onFoodSelected: (food: FoodItem) => voi
     setModelError('')
     async function initModel() {
       try {
+        // Download model if needed
         const downloaded = await isModelDownloaded()
         if (!downloaded) {
           setModelState('downloading')
           await downloadModel(setDownloadPct)
         }
+        // Download labels if needed
+        const labelsReady = await areLabelsDownloaded()
+        if (!labelsReady) {
+          await downloadLabels()
+        }
         setModelState('loading')
-        const m = await loadModel()
+        const [m, l] = await Promise.all([loadModel(), loadLabels()])
         setModel(m)
+        setLabels(l)
         setModelState('ready')
       } catch (e: unknown) {
         const msg = e instanceof Error ? e.message : String(e)
@@ -265,7 +276,7 @@ function CameraTab({ onFoodSelected }: { onFoodSelected: (food: FoodItem) => voi
     try {
       const photo = await cameraRef.current.takePictureAsync({ base64: false, quality: 0.8 })
       if (!photo) return
-      const preds = await classifyImage(model, photo.uri)
+      const preds = await classifyImage(model, photo.uri, labels)
       setPredictions(preds)
       const top = preds[0]
       if (top?.food) {

@@ -1,8 +1,8 @@
 import { COMMON_FOODS } from '@/lib/foods/common-foods'
 import type { FoodItem } from '@/lib/foods/common-foods'
 
-// Food101 dataset — 101 classes in alphabetical order
-// These map 1:1 to model output indices 0–100
+// FOOD101_LABELS is kept for reference only — the app now uses the
+// dynamically downloaded AIY label CSV (2024 classes, plain English names).
 export const FOOD101_LABELS: string[] = [
   'apple_pie', 'baby_back_ribs', 'baklava', 'beef_carpaccio', 'beef_tartare',
   'beet_salad', 'beignets', 'bibimbap', 'bread_pudding', 'bruschetta',
@@ -26,77 +26,94 @@ export const FOOD101_LABELS: string[] = [
   'tacos', 'takoyaki', 'tiramisu', 'tuna_tartare', 'waffles',
 ]
 
-// Keyword → food database ID mapping for known Food101 labels
-const LABEL_TO_FOOD_ID: Record<string, string> = {
-  fried_rice:          'rice_white',
-  grilled_salmon:      'salmon',
-  hamburger:           'beef_ground',
-  hot_dog:             'pork_tenderloin',
-  sashimi:             'salmon',
-  sushi:               'rice_white',
-  steak:               'beef_steak',
-  chicken_curry:       'chicken_breast',
-  chicken_wings:       'chicken_thigh',
-  chicken_quesadilla:  'chicken_breast',
-  omelette:            'egg_whole',
-  eggs_benedict:       'egg_whole',
-  french_toast:        'egg_whole',
-  pancakes:            'oats',
-  waffles:             'oats',
-  edamame:             'lentils',
-  hummus:              'chickpeas',
-  falafel:             'chickpeas',
-  guacamole:           'avocado',
-  caesar_salad:        'spinach',
-  greek_salad:         'tomato',
-  caprese_salad:       'tomato',
-  pho:                 'pasta_cooked',
-  ramen:               'pasta_cooked',
-  pad_thai:            'pasta_cooked',
-  spaghetti_bolognese: 'pasta_cooked',
-  spaghetti_carbonara: 'pasta_cooked',
-  lasagna:             'pasta_cooked',
-  macaroni_and_cheese: 'pasta_cooked',
-  ravioli:             'pasta_cooked',
-  gnocchi:             'potato_baked',
-  french_fries:        'potato_baked',
-  frozen_yogurt:       'greek_yogurt',
-  ice_cream:           'milk_whole',
-  cheesecake:          'cottage_cheese',
-  tiramisu:            'cottage_cheese',
-  panna_cotta:         'milk_whole',
-  risotto:             'rice_white',
-  bibimbap:            'rice_white',
-  paella:              'rice_white',
-  peking_duck:         'chicken_thigh',
-  gyoza:               'pork_tenderloin',
-  dumplings:           'pork_tenderloin',
-  spring_rolls:        'pork_tenderloin',
-  samosa:              'potato_baked',
-  takoyaki:            'shrimp',
-  crab_cakes:          'shrimp',
-  scallops:            'shrimp',
-  lobster_bisque:      'shrimp',
-  shrimp_and_grits:    'shrimp',
-  mussels:             'shrimp',
-  oysters:             'shrimp',
-  tuna_tartare:        'tuna_canned',
-  beef_carpaccio:      'beef_steak',
-  beef_tartare:        'beef_steak',
-  filet_mignon:        'beef_steak',
-  prime_rib:           'beef_steak',
-  pork_chop:           'pork_tenderloin',
-  pulled_pork_sandwich:'pork_tenderloin',
-  baby_back_ribs:      'pork_tenderloin',
+// Keywords from AIY plain-English labels → food database ID
+// AIY labels look like: "Fried rice", "Grilled salmon", "Hamburger"
+const KEYWORD_TO_FOOD_ID: Record<string, string> = {
+  'rice':        'rice_white',
+  'salmon':      'salmon',
+  'tuna':        'tuna_canned',
+  'shrimp':      'shrimp',
+  'chicken':     'chicken_breast',
+  'beef':        'beef_steak',
+  'steak':       'beef_steak',
+  'burger':      'beef_ground',
+  'hamburger':   'beef_ground',
+  'hot dog':     'pork_tenderloin',
+  'pork':        'pork_tenderloin',
+  'pasta':       'pasta_cooked',
+  'spaghetti':   'pasta_cooked',
+  'noodle':      'pasta_cooked',
+  'ramen':       'pasta_cooked',
+  'lasagna':     'pasta_cooked',
+  'macaroni':    'pasta_cooked',
+  'egg':         'egg_whole',
+  'omelette':    'egg_whole',
+  'omelet':      'egg_whole',
+  'pancake':     'oats',
+  'waffle':      'oats',
+  'oat':         'oats',
+  'yogurt':      'greek_yogurt',
+  'cottage':     'cottage_cheese',
+  'avocado':     'avocado',
+  'guacamole':   'avocado',
+  'broccoli':    'broccoli',
+  'spinach':     'spinach',
+  'tomato':      'tomato',
+  'carrot':      'carrot',
+  'potato':      'potato_baked',
+  'fries':       'potato_baked',
+  'sweet potato':'sweet_potato',
+  'banana':      'banana',
+  'apple':       'apple',
+  'orange':      'orange',
+  'strawberry':  'strawberries',
+  'blueberry':   'blueberries',
+  'almond':      'almonds',
+  'walnut':      'walnuts',
+  'cashew':      'cashews',
+  'peanut':      'peanut_butter',
+  'hummus':      'chickpeas',
+  'falafel':     'chickpeas',
+  'lentil':      'lentils',
+  'bean':        'black_beans',
+  'tofu':        'tofu',
+  'sushi':       'rice_white',
+  'sashimi':     'salmon',
+  'tempura':     'shrimp',
+  'gyoza':       'pork_tenderloin',
+  'dumpling':    'pork_tenderloin',
+  'spring roll': 'pork_tenderloin',
+  'milk':        'milk_whole',
+  'cheese':      'cheddar',
+  'mozzarella':  'mozzarella',
+  'quinoa':      'quinoa',
+  'corn':        'corn',
+  'bread':       'bread_white',
 }
 
-/** Map a Food101 label string to a FoodItem from the bundled database. Returns null if no match. */
+/**
+ * Map an AIY label string (plain English, e.g. "Grilled salmon") to a FoodItem.
+ * Returns null if no match in our bundled database.
+ */
 export function labelToFoodItem(label: string): FoodItem | null {
-  const foodId = LABEL_TO_FOOD_ID[label]
-  if (foodId) {
-    return COMMON_FOODS.find(f => f.id === foodId) ?? null
+  const needle = label.toLowerCase().trim()
+
+  // 1. Try keyword map (longest match first to avoid "beef" matching "beef steak" incorrectly)
+  const sortedKeywords = Object.keys(KEYWORD_TO_FOOD_ID).sort((a, b) => b.length - a.length)
+  for (const kw of sortedKeywords) {
+    if (needle.includes(kw)) {
+      const foodId = KEYWORD_TO_FOOD_ID[kw]!
+      const food = COMMON_FOODS.find(f => f.id === foodId)
+      if (food) return food
+    }
   }
-  // Fallback: try partial name match
-  const keyword = label.replace(/_/g, ' ').toLowerCase()
-  return COMMON_FOODS.find(f => f.name.toLowerCase().includes(keyword)) ?? null
+
+  // 2. Fallback: partial name match against COMMON_FOODS
+  return (
+    COMMON_FOODS.find(f =>
+      f.name.toLowerCase().split(' (')[0]!.split(' ').some(word =>
+        word.length > 3 && needle.includes(word),
+      ),
+    ) ?? null
+  )
 }

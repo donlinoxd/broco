@@ -2,7 +2,7 @@ import * as FileSystem from 'expo-file-system/legacy'
 import { ImageManipulator, SaveFormat } from 'expo-image-manipulator'
 import { loadTensorflowModel } from 'react-native-fast-tflite'
 import type { TensorflowModel } from 'react-native-fast-tflite'
-import { FOOD101_LABELS, labelToFoodItem } from './food-labels'
+import { labelToFoodItem } from './food-labels'
 import type { FoodItem } from '@/lib/foods/common-foods'
 
 // TFHub food_V1 URL moved to Kaggle (auth-required) in 2024.
@@ -12,21 +12,28 @@ import type { FoodItem } from '@/lib/foods/common-foods'
 //   adb shell run-as com.anonymous.broco cp /data/local/tmp/food_model_v1.tflite /data/user/0/com.anonymous.broco/files/food_model_v1.tflite
 // Download from: https://www.kaggle.com/models/google/aiy/tfLite/vision-classifier-food-v1/1
 const MODEL_URL = 'https://storage.googleapis.com/tfhub-lite-models/google/lite-model/aiy/vision/classifier/food_V1/1.tflite'
-const MODEL_FILENAME = 'food_model_v1.tflite'
-const INPUT_SIZE = 224
-const MIN_MODEL_SIZE_BYTES = 100_000  // valid .tflite is at least 100KB
+const LABELS_URL = 'https://www.gstatic.com/aihub/tfhub/labelmaps/aiy_food_V1_labelmap.csv'
 
-function modelPath(): string {
+const MODEL_FILENAME = 'food_model_v1.tflite'
+const LABELS_FILENAME = 'food_labels_v1.csv'
+const INPUT_SIZE = 224
+const MIN_MODEL_SIZE_BYTES = 100_000
+
+function docDir(): string {
   const base = FileSystem.documentDirectory
   if (!base) throw new Error('FileSystem.documentDirectory is null')
-  return base + MODEL_FILENAME
+  return base
 }
+
+function modelPath() { return docDir() + MODEL_FILENAME }
+function labelsPath() { return docDir() + LABELS_FILENAME }
+
+// ─── Model ────────────────────────────────────────────────────────────────────
 
 export async function isModelDownloaded(): Promise<boolean> {
   try {
     const info = await FileSystem.getInfoAsync(modelPath())
     if (!info.exists) return false
-    // Also verify it's not a partial/empty download
     const size = (info as any).size as number | undefined
     return size !== undefined ? size > MIN_MODEL_SIZE_BYTES : true
   } catch {
@@ -34,50 +41,79 @@ export async function isModelDownloaded(): Promise<boolean> {
   }
 }
 
-export async function downloadModel(
-  onProgress?: (pct: number) => void,
-): Promise<void> {
+export async function downloadModel(onProgress?: (pct: number) => void): Promise<void> {
   const path = modelPath()
   console.log('[FoodAI] Downloading model to:', path)
-
-  // Delete any partial previous download
   const info = await FileSystem.getInfoAsync(path)
-  if (info.exists) {
-    await FileSystem.deleteAsync(path, { idempotent: true })
-  }
+  if (info.exists) await FileSystem.deleteAsync(path, { idempotent: true })
 
-  const callback = onProgress
-    ? ({ totalBytesWritten, totalBytesExpectedToWrite }: FileSystem.DownloadProgressData) => {
-        if (totalBytesExpectedToWrite > 0) {
-          onProgress(totalBytesWritten / totalBytesExpectedToWrite)
+  const dl = FileSystem.createDownloadResumable(MODEL_URL, path, {},
+    onProgress
+      ? ({ totalBytesWritten, totalBytesExpectedToWrite }: FileSystem.DownloadProgressData) => {
+          if (totalBytesExpectedToWrite > 0) onProgress(totalBytesWritten / totalBytesExpectedToWrite)
         }
-      }
-    : undefined
-
-  const downloadResumable = FileSystem.createDownloadResumable(
-    MODEL_URL,
-    path,
-    {},
-    callback,
+      : undefined,
   )
-  const result = await downloadResumable.downloadAsync()
-  console.log('[FoodAI] Download result:', result?.status, result?.uri)
-
+  const result = await dl.downloadAsync()
+  console.log('[FoodAI] Model download result:', result?.status)
   if (!result || result.status !== 200) {
-    // Clean up failed download
     await FileSystem.deleteAsync(path, { idempotent: true })
-    throw new Error(`Download failed with status ${result?.status ?? 'unknown'}`)
+    throw new Error(`Model download failed with status ${result?.status ?? 'unknown'}`)
   }
 }
 
 export async function loadModel(): Promise<TensorflowModel> {
   const url = modelPath()
   console.log('[FoodAI] Loading model from:', url)
-  // documentDirectory already includes 'file://' prefix
   const model = await loadTensorflowModel({ url }, [])
-  console.log('[FoodAI] Model loaded. Inputs:', model.inputs, 'Outputs:', model.outputs)
+  console.log('[FoodAI] Model loaded. Outputs:', model.outputs)
   return model
 }
+
+// ─── Labels ───────────────────────────────────────────────────────────────────
+
+export async function areLabelsDownloaded(): Promise<boolean> {
+  try {
+    const info = await FileSystem.getInfoAsync(labelsPath())
+    return info.exists && ((info as any).size ?? 0) > 1000
+  } catch {
+    return false
+  }
+}
+
+export async function downloadLabels(): Promise<void> {
+  const path = labelsPath()
+  console.log('[FoodAI] Downloading labels to:', path)
+  const info = await FileSystem.getInfoAsync(path)
+  if (info.exists) await FileSystem.deleteAsync(path, { idempotent: true })
+
+  const dl = FileSystem.createDownloadResumable(LABELS_URL, path, {})
+  const result = await dl.downloadAsync()
+  console.log('[FoodAI] Labels download result:', result?.status)
+  if (!result || result.status !== 200) {
+    await FileSystem.deleteAsync(path, { idempotent: true })
+    throw new Error(`Labels download failed with status ${result?.status ?? 'unknown'}`)
+  }
+}
+
+/** Parse the downloaded CSV into an index-keyed string array. */
+export async function loadLabels(): Promise<string[]> {
+  const csv = await FileSystem.readAsStringAsync(labelsPath())
+  const labels: string[] = []
+  for (const line of csv.split('\n')) {
+    const commaIdx = line.indexOf(',')
+    if (commaIdx === -1) continue
+    const id = parseInt(line.substring(0, commaIdx).trim(), 10)
+    const name = line.substring(commaIdx + 1).trim()
+    if (!isNaN(id) && name && name !== 'name') {
+      labels[id] = name
+    }
+  }
+  console.log('[FoodAI] Loaded', labels.filter(Boolean).length, 'labels')
+  return labels
+}
+
+// ─── Inference ────────────────────────────────────────────────────────────────
 
 export type Prediction = {
   label: string
@@ -86,11 +122,13 @@ export type Prediction = {
 }
 
 /**
- * Run inference on a photo URI. Returns top-3 predictions.
+ * Run inference on a photo URI using the loaded model and labels.
+ * Returns top-3 predictions.
  */
 export async function classifyImage(
   model: TensorflowModel,
   imageUri: string,
+  labels: string[],
 ): Promise<Prediction[]> {
   // 1. Resize to 224×224 and save as JPEG with base64
   const imageRef = await ImageManipulator
@@ -127,12 +165,14 @@ export async function classifyImage(
   const outputs = model.runSync([input.buffer])
   const scores = new Float32Array(outputs[0] as ArrayBuffer)
 
-  // 6. Get top-3 predictions by score
-  const indexed = Array.from(scores).map((score, idx) => ({ score, idx }))
+  // 6. Get top-3 predictions — skip background (index 0)
+  const indexed = Array.from(scores)
+    .map((score, idx) => ({ score, idx }))
+    .filter(({ idx }) => idx !== 0)
   indexed.sort((a, b) => b.score - a.score)
 
   return indexed.slice(0, 3).map(({ score, idx }) => {
-    const label = FOOD101_LABELS[idx] ?? `unknown_${idx}`
+    const label = labels[idx] ?? `class_${idx}`
     return {
       label,
       confidence: Math.round(score * 100),
