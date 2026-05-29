@@ -5,7 +5,12 @@ import type { TensorflowModel } from 'react-native-fast-tflite'
 import { FOOD101_LABELS, labelToFoodItem } from './food-labels'
 import type { FoodItem } from '@/lib/foods/common-foods'
 
-const MODEL_URL = 'https://storage.googleapis.com/tfhub-lite-models/google/lite-model/aiy/vision/classifier/food_V1/1.tflite'
+// TFHub food_V1 URL moved to Kaggle (auth-required) in 2024.
+// Using MediaPipe EfficientNet-Lite2 (ImageNet-1k, includes food classes) as fallback.
+// For the Food101-specific model, download from:
+// https://www.kaggle.com/models/google/aiy/tfLite/vision-classifier-food-v1/1
+// then: adb push model.tflite /data/user/0/com.anonymous.broco/files/food_model_v1.tflite
+const MODEL_URL = 'https://storage.googleapis.com/mediapipe-models/image_classifier/efficientnet_lite2/float32/latest/efficientnet_lite2.tflite'
 const MODEL_FILENAME = 'food_model_v1.tflite'
 const INPUT_SIZE = 224
 const MIN_MODEL_SIZE_BYTES = 100_000  // valid .tflite is at least 100KB
